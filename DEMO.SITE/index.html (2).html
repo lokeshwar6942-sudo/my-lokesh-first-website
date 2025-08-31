@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Health AI Assistant</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+        }
+        .chat-container {
+            box-shadow: 0 0 40px rgba(0,0,0,0.1);
+        }
+        .chat-messages::-webkit-scrollbar {
+            width: 6px;
+        }
+        .chat-messages::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        .chat-messages::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 3px;
+        }
+        .chat-messages::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+        .speaker-btn {
+            cursor: pointer;
+            transition: color 0.2s ease-in-out;
+        }
+        .speaker-btn:hover {
+            color: #3B82F6; /* blue-500 */
+        }
+        .speaker-btn.loading {
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .typing-indicator span {
+            height: 8px;
+            width: 8px;
+            background-color: #9E9E9E;
+            border-radius: 50%;
+            display: inline-block;
+            animation: bounce 1.4s infinite ease-in-out both;
+        }
+        .typing-indicator span:nth-of-type(1) { animation-delay: -0.32s; }
+        .typing-indicator span:nth-of-type(2) { animation-delay: -0.16s; }
+        @keyframes bounce {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1.0); }
+        }
+        .mic-btn.recording {
+            background-color: #ef4444; /* red-500 */
+            color: white;
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse {
+            0% {
+                box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
+            }
+            70% {
+                box-shadow: 0 0 0 10px rgba(239, 68, 68, 0);
+            }
+            100% {
+                box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+            }
+        }
+        /* Language switcher dropdown */
+        #language-dropdown {
+            display: none;
+        }
+        #language-switcher:hover #language-dropdown {
+            display: block;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-white shadow-md flex-shrink-0">
+        <div class="container mx-auto px-4 sm:px-6 py-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center">
+                    <svg class="h-8 w-8 text-blue-500 mr-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <h1 id="main-title" class="text-xl sm:text-2xl font-bold text-gray-800">Health AI Assistant</h1>
+                </div>
+                <nav class="hidden md:flex space-x-6 text-gray-600">
+                    <a href="#" class="hover:text-blue-500" id="nav-home">Home</a>
+                    <a href="#" class="hover:text-blue-500" id="nav-about">About</a>
+                    <a href="#" class="hover:text-blue-500" id="nav-disclaimer">Disclaimer</a>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 flex flex-col w-full p-2 sm:p-4 md:p-6">
+        <!-- Chatbot Container -->
+        <div class="w-full max-w-3xl mx-auto flex-1 flex flex-col bg-white rounded-2xl chat-container">
+            <!-- Chat Header -->
+            <div class="bg-blue-500 text-white p-4 rounded-t-2xl flex items-center justify-between flex-shrink-0">
+                <div class="flex items-center">
+                    <div class="relative w-12 h-12">
+                        <div class="w-12 h-12 rounded-full bg-white flex items-center justify-center">
+                             <svg class="w-8 h-8 text-blue-500" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zM13 7h-2v6h2V7zm0 8h-2v2h2v-2z"/></svg>
+                        </div>
+                        <span class="absolute bottom-0 right-0 block h-3 w-3 bg-green-400 rounded-full border-2 border-blue-500"></span>
+                    </div>
+                    <div class="ml-4">
+                        <h2 class="text-lg font-semibold">Dr. AI</h2>
+                        <p id="chat-status" class="text-sm text-blue-100">Online | Educational Purposes</p>
+                    </div>
+                </div>
+                <!-- Language Switcher -->
+                <div id="language-switcher" class="relative">
+                    <button class="flex items-center space-x-1 text-white bg-white/20 hover:bg-white/30 rounded-full px-3 py-1 transition duration-200">
+                        <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                          <path d="M7.75 2.75a.75.75 0 00-1.5 0v1.258a32.987 32.987 0 00-3.599.278.75.75 0 10.198 1.487A31.545 31.545 0 015.53 5.5H5a.75.75 0 000 1.5h.53c.093.43.202.857.326 1.275a.75.75 0 101.44-.45A29.62 29.62 0 016.32 6.5h.43a.75.75 0 000-1.5h-.43c-.095-.436-.206-.867-.33-1.28a.75.75 0 00-1.44.45A31.12 31.12 0 015.53 4.008V2.75zM15.25 11a.75.75 0 000-1.5h-.75a.75.75 0 000 1.5h.75zM14 12.25a.75.75 0 01.75-.75h.75a.75.75 0 010 1.5h-.75a.75.75 0 01-.75-.75zM12.25 14a.75.75 0 000-1.5h-.75a.75.75 0 000 1.5h.75zM11.5 15.25a.75.75 0 01.75-.75h.75a.75.75 0 010 1.5h-.75a.75.75 0 01-.75-.75zM8.75 14a.75.75 0 000-1.5h-.75a.75.75 0 000 1.5h.75zM8 15.25a.75.75 0 01.75-.75h.75a.75.75 0 010 1.5h-.75a.75.75 0 01-.75-.75zM9.5 11.25a.75.75 0 01.75-.75h.75a.75.75 0 010 1.5h-.75a.75.75 0 01-.75-.75zM12.25 11a.75.75 0 000-1.5h-.75a.75.75 0 000 1.5h.75z" />
+                          <path fill-rule="evenodd" d="M10 2a8 8 0 100 16 8 8 0 000-16zM3.473 12.563A7.96 7.96 0 013 10c0-.623.072-1.23.21-1.808a.75.75 0 011.458.375A6.479 6.479 0 004.5 10c0 .59.08 1.16.23 1.701a.75.75 0 01-1.257.862zM6.151 14.35A6.45 6.45 0 015.16 12.9a.75.75 0 111.168-.903 4.968 4.968 0 001.07 1.07.75.75 0 01-.904 1.169zM14.849 14.35a.75.75 0 01-.904-1.168 4.968 4.968 0 001.07-1.07.75.75 0 111.168.903 6.45 6.45 0 01-.988 1.45zM16.527 12.563a.75.75 0 01-1.257-.862A6.479 6.479 0 0015.5 10c0-.59-.08-1.16-.23-1.701a.75.75 0 111.458-.375A7.96 7.96 0 0117 10c0 .623-.072 1.23-.21 1.808z" clip-rule="evenodd" />
+                        </svg>
+                        <span id="current-lang-text">EN</span>
+                    </button>
+                    <div id="language-dropdown" class="absolute right-0 mt-2 w-32 bg-white rounded-md shadow-lg py-1 z-10">
+                        <a href="#" onclick="setLanguage('en')" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">English</a>
+                        <a href="#" onclick="setLanguage('hi')" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">हिन्दी</a>
+                        <a href="#" onclick="setLanguage('te')" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">తెలుగు</a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Messages Area -->
+            <div id="chat-messages" class="flex-1 p-4 sm:p-6 overflow-y-auto chat-messages">
+                <!-- Messages will be appended here -->
+            </div>
+
+            <!-- Input Area -->
+            <div class="p-4 bg-gray-50 border-t border-gray-200 rounded-b-2xl flex-shrink-0">
+                <div class="flex items-center space-x-2 sm:space-x-3">
+                    <input type="text" id="user-input" placeholder="Ask a question..." class="flex-1 w-full px-4 py-2 border border-gray-300 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500 transition duration-300">
+                    <button id="mic-button" class="mic-btn bg-white text-gray-600 rounded-full p-3 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition duration-300 border border-gray-300">
+                        <svg class="w-6 h-6" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 16 16">
+                            <path d="M3.5 6.5A.5.5 0 0 1 4 7v1a4 4 0 0 0 8 0V7a.5.5 0 0 1 1 0v1a5 5 0 0 1-4.5 4.975V15h3a.5.5 0 0 1 0 1h-7a.5.5 0 0 1 0-1h3v-2.025A5 5 0 0 1 3 8V7a.5.5 0 0 1 .5-.5z"/>
+                            <path d="M8 8a3 3 0 0 0 3-3V3a3 3 0 0 0-6 0v2a3 3 0 0 0 3 3z"/>
+                        </svg>
+                    </button>
+                    <button id="send-button" class="bg-blue-500 text-white rounded-full p-3 hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition duration-300">
+                        <svg class="w-6 h-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+    
+    <!-- Footer -->
+    <footer class="bg-white py-4 flex-shrink-0">
+        <div class="container mx-auto px-4 sm:px-6 text-center text-gray-500 text-sm">
+            <p id="footer-copyright">&copy; 2024 Health AI Assistant. All rights reserved.</p>
+            <p id="footer-disclaimer" class="mt-1 font-bold">Disclaimer: This chatbot is for educational purposes only and is not a substitute for professional medical advice.</p>
+        </div>
+    </footer>
+
+
+<script>
+    const chatMessages = document.getElementById('chat-messages');
+    const userInput = document.getElementById('user-input');
+    const sendButton = document.getElementById('send-button');
+    const micButton = document.getElementById('mic-button');
+    const langButtonText = document.getElementById('current-lang-text');
+    
+    let selectedLanguage = 'en';
+    let languageFullName = 'English';
+
+    const translations = {
+        'en': {
+            langAbbr: "EN",
+            title: "Health AI Assistant",
+            navHome: "Home",
+            navAbout: "About",
+            navDisclaimer: "Disclaimer",
+            chatStatus: "Online | Educational Purposes",
+            placeholder: "Ask a question...",
+            listening: "Listening...",
+            copyright: "&copy; 2024 Health AI Assistant. All rights reserved.",
+            footerDisclaimer: "Disclaimer: This chatbot is for educational purposes only and is not a substitute for professional medical advice.",
+            greeting: "Hello! I am your Health AI Assistant. You can ask me questions about any medical problem or health topic. How can I help you today?",
+            disclaimerMsg: "<strong>Important:</strong> I am an AI assistant for educational purposes and not a real doctor. My advice should not be taken as a medical diagnosis. Please consult a qualified healthcare professional for any health concerns."
+        },
+        'hi': {
+            langAbbr: "HI",
+            title: "स्वास्थ्य एआई सहायक",
+            navHome: "होम",
+            navAbout: "हमारे बारे में",
+            navDisclaimer: "अस्वीकरण",
+            chatStatus: "ऑनलाइन | शैक्षिक उद्देश्य",
+            placeholder: "एक सवाल पूछें...",
+            listening: "सुन रहा हूँ...",
+            copyright: "&copy; 2024 स्वास्थ्य एआई सहायक। सर्वाधिकार सुरक्षित।",
+            footerDisclaimer: "अस्वीकरण: यह चैटबॉट केवल शैक्षिक उद्देश्यों के लिए है और पेशेवर चिकित्सा सलाह का विकल्प नहीं है।",
+            greeting: "नमस्ते! मैं आपका स्वास्थ्य एआई सहायक हूँ। आप मुझसे किसी भी चिकित्सा समस्या या स्वास्थ्य विषय के बारे में प्रश्न पूछ सकते हैं। मैं आपकी कैसे मदद कर सकता हूँ?",
+            disclaimerMsg: "<strong>महत्वपूर्ण:</strong> मैं शैक्षिक उद्देश्यों के लिए एक एआई सहायक हूँ, कोई वास्तविक डॉक्टर नहीं। मेरी सलाह को मेडिकल निदान नहीं माना जाना चाहिए। किसी भी स्वास्थ्य संबंधी चिंता के लिए कृपया एक योग्य स्वास्थ्य पेशेवर से परामर्श लें।"
+        },
+        'te': {
+            langAbbr: "TE",
+            title: "ఆరోగ్య AI అసిస్టెంట్",
+            navHome: "హోమ్",
+            navAbout: "గురించి",
+            navDisclaimer: "నిరాకరణ",
+            chatStatus: "ఆన్‌లైన్ | విద్యా ప్రయోజనాల కోసం",
+            placeholder: "ఒక ప్రశ్న అడగండి...",
+            listening: "వినడం...",
+            copyright: "&copy; 2024 ఆరోగ్య AI అసిస్టెంట్. అన్ని హక్కులు ప్రత్యేకించబడ్డాయి.",
+            footerDisclaimer: "నిరాకరణ: ఈ చాట్‌బాట్ విద్యా ప్రయోజనాల కోసం మాత్రమే మరియు వృత్తిపరమైన వైద్య సలహాకు ప్రత్యామ్నాయం కాదు.",
+            greeting: "నమస్కారం! నేను మీ ఆరోగ్య AI అసిస్టెంట్‌ని. మీరు ఏదైనా వైద్య సమస్య లేదా ఆరోగ్య అంశం గురించి నన్ను ప్రశ్నలు అడగవచ్చు. నేను మీకు ఎలా సహాయపడగలను?",
+            disclaimerMsg: "<strong>ముఖ్యమైనది:</strong> నేను విద్యా ప్రయోజనాల కోసం ఒక AI అసిస్టెంట్‌ని, నిజమైన వైద్యుడిని కాదు. నా సలహాను వైద్య నిర్ధారణగా తీసుకోకూడదు. ఏదైనా ఆరోగ్య సమస్యల కోసం దయచేసి అర్హత కలిగిన ఆరోగ్య నిపుణుడిని సంప్రదించండి."
+        }
+    };
+
+    function setLanguage(lang) {
+        // Prevent re-running if the language is already selected
+        if (selectedLanguage === lang) return;
+
+        selectedLanguage = lang;
+        if(lang === 'en') languageFullName = 'English';
+        if(lang === 'hi') languageFullName = 'Hindi';
+        if(lang === 'te') languageFullName = 'Telugu';
+
+        // Update UI Text
+        const t = translations[lang];
+        langButtonText.innerText = t.langAbbr;
+        document.getElementById('main-title').innerText = t.title;
+        document.getElementById('nav-home').innerText = t.navHome;
+        document.getElementById('nav-about').innerText = t.navAbout;
+        document.getElementById('nav-disclaimer').innerText = t.navDisclaimer;
+        document.getElementById('chat-status').innerText = t.chatStatus;
+        document.getElementById('user-input').placeholder = t.placeholder;
+        document.getElementById('footer-copyright').innerHTML = t.copyright;
+        document.getElementById('footer-disclaimer').innerHTML = t.footerDisclaimer;
+
+        if (recognition) {
+            recognition.lang = lang === 'en' ? 'en-IN' : lang === 'hi' ? 'hi-IN' : 'te-IN';
+        }
+
+        // Clear chat and display initial messages for the new language
+        chatMessages.innerHTML = '';
+        setTimeout(() => { addMessage('bot', t.greeting); }, 500);
+        setTimeout(() => { addMessage('bot', t.disclaimerMsg); }, 1500);
+    }
+
+    // --- Audio Playback & TTS Functions ---
+    
+    function base64ToArrayBuffer(base64) {
+        const binaryString = window.atob(base64);
+        const len = binaryString.length;
+        const bytes = new Uint8Array(len);
+        for (let i = 0; i < len; i++) {
+            bytes[i] = binaryString.charCodeAt(i);
+        }
+        return bytes.buffer;
+    }
+
+    function pcmToWav(pcmData, sampleRate) {
+        const header = new ArrayBuffer(44);
+        const view = new DataView(header);
+        const pcm16 = new Int16Array(pcmData);
+
+        function writeString(view, offset, string) {
+            for (let i = 0; i < string.length; i++) {
+                view.setUint8(offset + i, string.charCodeAt(i));
+            }
+        }
+
+        writeString(view, 0, 'RIFF');
+        view.setUint32(4, 36 + pcm16.length * 2, true);
+        writeString(view, 8, 'WAVE');
+        writeString(view, 12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true);
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        writeString(view, 36, 'data');
+        view.setUint32(40, pcm16.length * 2, true);
+
+        return new Blob([header, pcm16], { type: 'audio/wav' });
+    }
+    
+    async function generateAndPlayAudio(textToSpeak, buttonElement) {
+        buttonElement.classList.add('loading');
+        
+        const apiKey = "";
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`;
+
+        const payload = {
+            contents: [{ parts: [{ text: textToSpeak }] }],
+            generationConfig: { responseModalities: ["AUDIO"] },
+            model: "gemini-2.5-flash-preview-tts"
+        };
+        
+        try {
+            const response = await fetch(apiUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            
+            if (!response.ok) throw new Error(`API Error: ${response.statusText}`);
+
+            const result = await response.json();
+            const part = result?.candidates?.[0]?.content?.parts?.[0];
+            const audioData = part?.inlineData?.data;
+            const mimeType = part?.inlineData?.mimeType;
+
+            if (audioData && mimeType?.startsWith("audio/")) {
+                const sampleRateMatch = mimeType.match(/rate=(\d+)/);
+                const sampleRate = sampleRateMatch ? parseInt(sampleRateMatch[1], 10) : 24000;
+                
+                const pcmData = base64ToArrayBuffer(audioData);
+                const wavBlob = pcmToWav(pcmData, sampleRate);
+                const audioUrl = URL.createObjectURL(wavBlob);
+                const audio = new Audio(audioUrl);
+                audio.play();
+                audio.onended = () => buttonElement.classList.remove('loading');
+            } else {
+                 console.warn("TTS Generation Warning: No valid audio data received from API.");
+                 buttonElement.classList.remove('loading');
+            }
+        } catch (error) {
+            console.error("TTS Generation Error:", error);
+            buttonElement.classList.remove('loading');
+        }
+    }
+
+
+    // --- Chat Functions ---
+    function addMessage(sender, message, options = {}) {
+        const messageElement = document.createElement('div');
+        
+        if (options.isTyping) {
+            messageElement.id = 'typing-indicator';
+            messageElement.className = 'flex justify-start mb-4';
+            messageElement.innerHTML = `
+                <div class="bg-gray-200 text-gray-800 rounded-lg py-3 px-4">
+                    <div class="typing-indicator"><span></span><span></span><span></span></div>
+                </div>`;
+        } else if (sender === 'user') {
+            messageElement.className = 'flex justify-end mb-4';
+            messageElement.innerHTML = `<div class="bg-blue-500 text-white rounded-lg py-2 px-4 max-w-xs md:max-w-md">${message}</div>`;
+        } else {
+            const strippedMessage = message.replace(/<[^>]*>?/gm, '');
+            messageElement.className = 'flex justify-start mb-4 items-end space-x-2';
+            messageElement.innerHTML = `
+                <div class="bg-gray-200 text-gray-800 rounded-lg py-2 px-4 max-w-xs md:max-w-md">${message}</div>
+                <button class="speaker-btn text-gray-500" onclick="generateAndPlayAudio('${strippedMessage.replace(/'/g, "\\'").replace(/"/g, '\\"').replace(/\n/g, ' ')}', this)">
+                    <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 16 16"><path d="M11.536 14.01A8.473 8.473 0 0 0 14.026 8a8.473 8.473 0 0 0-2.49-6.01l-1.414 1.414A6.476 6.476 0 0 1 12.025 8a6.476 6.476 0 0 1-1.903 4.596l1.414 1.414z"/><path d="M10.121 12.596A6.48 6.48 0 0 0 12.025 8a6.48 6.48 0 0 0-1.904-4.596l-1.414 1.414A4.486 4.486 0 0 1 10.025 8a4.486 4.486 0 0 1-1.317 3.182l1.414 1.414z"/><path d="M8.707 11.182A4.486 4.486 0 0 0 10.025 8a4.486 4.486 0 0 0-1.318-3.182L7.293 6.23A2.488 2.488 0 0 1 8.025 8a2.488 2.488 0 0 1-.732 1.77l1.414 1.414zM6.293 9.77l-1.414 1.414A2.488 2.488 0 0 1 4.148 8a2.488 2.488 0 0 1 .732-1.77L6.293 7.64A.498.498 0 0 0 6 8a.498.498 0 0 0 .293.457z"/><path d="M3.5 7.5A.5.5 0 0 0 3 8v1a.5.5 0 0 0 1 0V8a.5.5 0 0 0-.5-.5z"/></svg>
+                </button>`;
+        }
+        chatMessages.appendChild(messageElement);
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    async function callGeminiAPI(userQuery) {
+        const apiKey = "";
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+        const systemPrompt = `You are a friendly and helpful Health AI Assistant. Your purpose is strictly educational. The user is communicating in ${languageFullName}. You MUST respond only in ${languageFullName}.
+Your primary goal is to provide information that is extremely simple, concise, and easy to understand.
+
+**CRITICAL RULES FOR EVERY RESPONSE:**
+1.  **USE BULLET POINTS ONLY:** You MUST format your entire answer as a short list of bullet points (using *). Do not use paragraphs.
+2.  **BE EXTREMELY BRIEF:** Each bullet point should be very short and to the point. Keep sentences simple.
+3.  **NO JARGON:** Do not use any medical or technical terms. Explain everything in the simplest possible way.
+4.  **STICK TO HEALTH:** If asked about a non-health topic, politely refuse in one short sentence.
+5.  **MANDATORY DISCLAIMER:** ALWAYS include this exact disclaimer at the very end of your response, translated into ${languageFullName}: 'Disclaimer: I am an AI assistant for educational purposes only and not a substitute for professional medical advice. For any health concerns, please consult a qualified healthcare professional.'`;
+
+        const payload = {
+            contents: [{ parts: [{ text: userQuery }] }],
+            tools: [{ "google_search": {} }],
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+        };
+
+        try {
+            const response = await fetch(apiUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            if (!response.ok) {
+                console.error("API Error Response:", await response.text());
+                return "I'm sorry, there was an issue getting a response. Please try again.";
+            }
+            const result = await response.json();
+            const candidate = result.candidates?.[0];
+            if (candidate && candidate.content?.parts?.[0]?.text) {
+                let formattedText = candidate.content.parts[0].text.replace(/\n/g, '<br>');
+                formattedText = formattedText.replace(/\* /g, '&bull; ');
+                return formattedText;
+            } else {
+                return "I'm sorry, I couldn't generate a response. Please try rephrasing your question.";
+            }
+        } catch (error) {
+            console.error("Error calling Gemini API:", error);
+            return "Sorry, I'm having trouble connecting right now. Please try again later.";
+        }
+    }
+
+    async function handleUserInput() {
+        const message = userInput.value.trim();
+        if (message === '') return;
+
+        addMessage('user', message);
+        userInput.value = '';
+        addMessage('bot', '', { isTyping: true });
+
+        const botResponse = await callGeminiAPI(message);
+        
+        const typingIndicator = document.getElementById('typing-indicator');
+        if (typingIndicator) {
+            typingIndicator.remove();
+        }
+
+        addMessage('bot', botResponse);
+    }
+    
+    // --- Speech Recognition Setup ---
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition;
+    let isRecognizing = false;
+
+    if (SpeechRecognition) {
+        recognition = new SpeechRecognition();
+        recognition.continuous = false;
+        recognition.lang = 'en-IN'; 
+        recognition.interimResults = false;
+        recognition.maxAlternatives = 1;
+
+        micButton.addEventListener('click', () => {
+            if (isRecognizing) {
+                recognition.stop();
+                return;
+            }
+            recognition.start();
+        });
+
+        recognition.onstart = () => {
+            isRecognizing = true;
+            micButton.classList.add('recording');
+            userInput.placeholder = translations[selectedLanguage].listening;
+        };
+
+        recognition.onresult = (event) => {
+            const transcript = event.results[event.results.length - 1][0].transcript.trim();
+            userInput.value = transcript;
+            setTimeout(() => {
+                 handleUserInput();
+            }, 300);
+        };
+        
+        recognition.onend = () => {
+            isRecognizing = false;
+            micButton.classList.remove('recording');
+            userInput.placeholder = translations[selectedLanguage].placeholder;
+        };
+
+        recognition.onerror = (event) => {
+            isRecognizing = false;
+            console.error('Speech recognition error:', event.error);
+            if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+                addMessage('bot', "It seems I don't have permission to access your microphone. Please enable it in your browser settings.");
+            }
+        };
+
+    } else {
+        console.warn("Speech Recognition API not supported in this browser.");
+        micButton.style.display = 'none';
+    }
+
+
+    // --- Event Listeners ---
+    sendButton.addEventListener('click', handleUserInput);
+    userInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+            handleUserInput();
+        }
+    });
+
+    // --- Initial Setup ---
+    window.onload = () => {
+        // Start with English as the default language
+        setLanguage('en');
+    };
+
+</script>A
+
+</body>
+</html>
+
